@@ -2,9 +2,9 @@ name: Keep StatsPro awake
 
 on:
   schedule:
-    # Every 4 hours (Streamlit sleeps after ~12h idle). Odd minute on purpose:
+    # Every 2 hours (Streamlit sleeps after ~12h idle; GitHub sometimes runs jobs hours late). Odd minute on purpose:
     # GitHub delays jobs scheduled exactly on the hour.
-    - cron: "17 */4 * * *"
+    - cron: "17 */2 * * *"
   workflow_dispatch:
   push:
     # Run once whenever the keep-alive itself changes, so a bad edit shows up immediately.
@@ -18,7 +18,7 @@ permissions:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
 

@@ -16,7 +16,7 @@ URL = os.environ["APP_URL"]
 # Text that only exists once the app itself has rendered (the hero heading).
 MARKER = os.environ.get("APP_MARKER", "Turn Raw Data Into Powerful Insights")
 WAKE_BUTTON = "Yes, get this app back up!"
-MAX_WAIT_SECONDS = 180
+MAX_WAIT_SECONDS = 420
 
 
 def app_is_up(page) -> bool:
