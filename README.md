@@ -287,7 +287,11 @@ To deploy your own fork:
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Sarder%20Junaid%20Ahmed-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/sarder-junaid-ahmed-059b68240/)
 [![Portfolio](https://img.shields.io/badge/Portfolio-junaid--ahmed--rupok.github.io-1E88E5?logo=githubpages&logoColor=white)](https://junaid-ahmed-rupok.github.io/__portfolio__Yes/)
 [![Email](https://img.shields.io/badge/Email-junaidahmedrupok%40gmail.com-EA4335?logo=gmail&logoColor=white)](mailto:junaidahmedrupok@gmail.com)
+[![Fiverr](https://img.shields.io/badge/Fiverr-Hire%20me-1DBF73?logo=fiverr&logoColor=white)](https://www.fiverr.com/junaid_rupok)
 </div>
+
+**Need something like this built?** I take on similar projects (machine learning, AI chatbots, data analysis, research experiments). [Hire me on Fiverr](https://www.fiverr.com/junaid_rupok).
+
 
 **Specializations:** Statistical ML · Causal Inference · Trustworthy AI · Fairness-Aware ML · RAG Systems
 
