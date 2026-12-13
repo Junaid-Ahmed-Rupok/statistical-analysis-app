@@ -35,9 +35,10 @@ from sklearn.model_selection import (
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import LabelEncoder, OneHotEncoder, StandardScaler
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
-from xgboost import XGBClassifier, XGBRegressor
-from catboost import CatBoostClassifier, CatBoostRegressor
 import joblib
+
+# XGBoost and CatBoost are imported inside _build_models(), when a model is first
+# trained, so opening the app does not have to load them.
 
 warnings.filterwarnings("ignore")
 
@@ -323,6 +324,9 @@ class MLEngine:
     # ── Model building ────────────────────────────────────────────────────────
 
     def _build_models(self) -> dict:
+        from xgboost import XGBClassifier, XGBRegressor
+        from catboost import CatBoostClassifier, CatBoostRegressor
+
         if self.task == "regression":
             return {
                 "Linear Regression":  LinearRegression(),
