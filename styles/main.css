@@ -1046,6 +1046,15 @@ button[data-testid="stExpandSidebarButton"] * { color: var(--em) !important; }
 /* Tab bar scroll arrows/fade: dark, not white */
 [data-baseweb="tab-list"] ~ div, [data-baseweb="tab-border"] ~ div,
 [data-testid="stTabs"] [role="tablist"] + div { background: transparent !important; }
+/* Streamlit 1.68 draws the tab scroll arrows on a white fade: make it dark */
+[data-testid="stTabsScrollRight"] {
+    background-image: linear-gradient(to right, rgba(10, 10, 10, 0), var(--bg-base) 50%) !important;
+    color: var(--text-secondary) !important;
+}
+[data-testid="stTabsScrollLeft"] {
+    background-image: linear-gradient(to left, rgba(10, 10, 10, 0), var(--bg-base) 50%) !important;
+    color: var(--text-secondary) !important;
+}
 
 /* ── Assistant window (st.dialog) ───────────────────────────── */
 div[data-testid="stDialog"] [role="dialog"] {
