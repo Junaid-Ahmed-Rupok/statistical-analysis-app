@@ -3,7 +3,7 @@
 import pandas as pd
 import streamlit as st
 
-from views.common import _green, _color_vif, _color_effect, _color_fdr, _sig_col, _corr_col, safe_dataframe
+from views.common import show_test_problems, _green, _color_vif, _color_effect, _color_fdr, _sig_col, _corr_col, safe_dataframe
 from views.pro import has_pro, upgrade_card
 
 
@@ -19,11 +19,13 @@ def render(settings) -> None:
             with st.spinner("Running statistical tests..."):
                 stats_results = analyzer.run_all(df)
                 st.session_state.stats_results = stats_results
+                st.session_state.stats_problems = list(getattr(analyzer, "problems", []))
                 st.session_state.insights  = None
                 st.session_state.pdf_bytes = None
 
         if st.session_state.stats_results is not None:
             sr = st.session_state.stats_results
+            show_test_problems(st.session_state.get("stats_problems") or [])
 
             with st.expander("📊 Normality Tests — Shapiro-Wilk · D'Agostino-Pearson · Anderson-Darling", expanded=True):
                 norm = sr.get('normality', pd.DataFrame())

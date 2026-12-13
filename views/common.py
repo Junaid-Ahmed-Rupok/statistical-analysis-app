@@ -20,7 +20,7 @@ def _color_missing(val):
 def _color_vif(val):
     try:
         v = float(val)
-    except Exception:
+    except (TypeError, ValueError):
         return ''
     if v < 5:  return 'background-color: #D5F5E3; color: #1E8449'
     if v < 10: return 'background-color: #FFF3CD; color: #F0A500'
@@ -54,7 +54,7 @@ def _safe_col_stats(series):
         return 0.0, 1.0, 0.0
     try:
         return float(clean.min()), float(clean.max()), float(clean.mean())
-    except Exception:
+    except (TypeError, ValueError):
         return 0.0, 1.0, 0.0
 
 
@@ -79,6 +79,25 @@ def _guard(section: str = "This section"):
                    "Other tabs are unaffected.")
         with st.expander("Technical details"):
             st.code(f"{type(exc).__name__}: {exc}")
+
+
+def show_test_problems(problems: list) -> None:
+    """Say which tests could not be computed, so a shorter table is never mistaken for a full one."""
+    if not problems:
+        return
+    n = len(problems)
+    st.warning(f"⚠️ {n} test{'s' if n != 1 else ''} could not be computed for this dataset and "
+               f"{'are' if n != 1 else 'is'} missing from the tables below. The other results are unaffected.")
+    with st.expander("Which tests, and why"):
+        st.markdown("\n".join(f"- {_md_escape(p)}" for p in problems[:50])
+                    + (f"\n- …and {n - 50} more" if n > 50 else ""))
+
+
+def _md_escape(text: str) -> str:
+    """Keep column names from being read as Markdown."""
+    for ch in "\\`*_{}[]<>()#+-.!|":
+        text = text.replace(ch, "\\" + ch)
+    return text
 
 
 @st.cache_data(show_spinner=False)

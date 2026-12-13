@@ -40,7 +40,7 @@ def group4(hexstr: str) -> str:
 def _version(pkg: str) -> str:
     try:
         return md.version(pkg)
-    except Exception:
+    except md.PackageNotFoundError:
         return "?"
 
 

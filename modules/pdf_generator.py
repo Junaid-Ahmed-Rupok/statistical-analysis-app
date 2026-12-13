@@ -11,8 +11,12 @@ from reportlab.platypus import (
 )
 from reportlab.platypus.flowables import Flowable
 import io
+import logging
 import pandas as pd
 import datetime
+
+
+logger = logging.getLogger(__name__)
 
 class PDFReportGenerator:
 
@@ -204,7 +208,7 @@ class PDFReportGenerator:
         for buf in self._img_buffers:
             try:
                 buf.close()
-            except:
+            except Exception:
                 pass
         self._img_buffers = []
         buffer.seek(0)
@@ -508,8 +512,8 @@ class PDFReportGenerator:
                     if p_val < 0.05:
                         style_cmds.append(('BACKGROUND', (p_idx, i), (p_idx, i), self.colors['green']))
                         style_cmds.append(('TEXTCOLOR', (p_idx, i), (p_idx, i), self.colors['white']))
-                except:
-                    pass
+                except (TypeError, ValueError, IndexError):
+                    pass  # not a number (e.g. "–"): leave the cell uncoloured
         table.setStyle(TableStyle(style_cmds))
         return table
 
@@ -527,8 +531,10 @@ class PDFReportGenerator:
                 elements.append(img)
                 elements.append(Paragraph(f"Figure {i+1}: {name}", self.styles['CapText']))
                 elements.append(Spacer(1, 14))
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("PDF chart %d could not be drawn: %s", i + 1, exc)
+                elements.append(Paragraph(f"Figure {i+1} could not be drawn for this dataset.", self.styles['CapText']))
+                elements.append(Spacer(1, 14))
         return elements
 
     def _insights_section(self, insights):

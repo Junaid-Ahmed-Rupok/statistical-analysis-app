@@ -37,7 +37,7 @@ def render(settings) -> None:
         )
         st.session_state.uploaded_df = sample_df
         st.session_state.loaded_file_name = "sample_tips.csv"
-        for k in ['cleaned_df', 'overview', 'stats_results', 'insights',
+        for k in ['cleaned_df', 'overview', 'stats_results', 'stats_problems', 'insights',
                   'figures', 'pdf_bytes', 'cleaning_log', 'outlier_counts',
                   'ml_results', 'ml_target', 'ml_best_model']:
             st.session_state[k] = _defaults.get(k, None)

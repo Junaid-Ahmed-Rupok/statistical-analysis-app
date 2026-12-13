@@ -9,8 +9,21 @@ from scipy.stats import (
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 from statsmodels.stats.multitest import multipletests
 import statsmodels.api as sm
+import logging
 import warnings
 warnings.filterwarnings('ignore')
+
+logger = logging.getLogger(__name__)
+
+_SECTION_NAMES = {
+    "normality_tests": "Normality tests",
+    "correlation_matrices": "Correlation tests",
+    "chi_square_tests": "Chi-square tests",
+    "levene_test": "Levene tests",
+    "anova_test": "ANOVA tests",
+    "mann_whitney_test": "Mann-Whitney tests",
+    "vif_scores": "Multicollinearity (VIF) check",
+}
 
 
 class StatisticalAnalyzer:
@@ -29,6 +42,14 @@ class StatisticalAnalyzer:
 
     def __init__(self):
         self.results = {}
+        # Tests that could not be computed in the last run, in plain words, so the
+        # app can tell the user instead of silently showing a shorter table.
+        self.problems: list[str] = []
+
+    def _note(self, what: str, exc: BaseException) -> None:
+        """Record a test that could not be computed (and log it for the developer)."""
+        logger.warning("%s failed: %s: %s", what, type(exc).__name__, exc)
+        self.__dict__.setdefault("problems", []).append(f"{what} ({type(exc).__name__}: {str(exc)[:120]})")
 
     # ------------------------------------------------------------------
     # Normality
@@ -85,7 +106,8 @@ class StatisticalAnalyzer:
                         f"(p={p:.4f}, skew={skewness:.2f})"
                     )
                 })
-            except Exception:
+            except Exception as exc:
+                self._note(f"Normality test for '{col}'", exc)
                 continue
 
         df_out = pd.DataFrame(rows)
@@ -143,7 +165,8 @@ class StatisticalAnalyzer:
                         'Significant': p < 0.05,
                         'N': n,
                     })
-                except Exception:
+                except Exception as exc:
+                    self._note(f"{method.title()} correlation between '{col1}' and '{col2}'", exc)
                     continue
 
         df_out = pd.DataFrame(rows)
@@ -205,7 +228,8 @@ class StatisticalAnalyzer:
                             f"(V={cramers_v:.3f}, p={p:.4f})"
                         )
                     })
-                except Exception:
+                except Exception as exc:
+                    self._note(f"Chi-square test for '{col1}' and '{col2}'", exc)
                     continue
 
         df_out = pd.DataFrame(rows)
@@ -281,7 +305,8 @@ class StatisticalAnalyzer:
                             f"(η²={eta2:.3f}, p={p:.4f})"
                         )
                     })
-                except Exception:
+                except Exception as exc:
+                    self._note(f"ANOVA of '{num_col}' across '{cat_col}'", exc)
                     continue
 
         df_out = pd.DataFrame(rows)
@@ -339,7 +364,8 @@ class StatisticalAnalyzer:
                             f"(r={r_rb:.3f}, p={p:.4f})"
                         )
                     })
-                except Exception:
+                except Exception as exc:
+                    self._note(f"Mann-Whitney test for '{col1}' and '{col2}'", exc)
                     continue
 
         df_out = pd.DataFrame(rows)
@@ -373,7 +399,8 @@ class StatisticalAnalyzer:
                             f"(p={p:.4f})"
                         )
                     })
-                except Exception:
+                except Exception as exc:
+                    self._note(f"Levene test for '{col1}' and '{col2}'", exc)
                     continue
 
         df_out = pd.DataFrame(rows)
@@ -412,7 +439,8 @@ class StatisticalAnalyzer:
         for i in range(1, X_with_const.shape[1]):
             try:
                 v = variance_inflation_factor(X_with_const, i)
-            except Exception:
+            except Exception as exc:
+                self._note(f"VIF for '{valid_cols[i - 1]}'", exc)
                 v = np.nan
             vif_vals.append(v)
 
@@ -479,7 +507,8 @@ class StatisticalAnalyzer:
 
         try:
             model = sm.OLS(y, X).fit()
-        except Exception:
+        except Exception as exc:
+            self._note(f"OLS regression of '{target_col}'", exc)
             return {}
 
         coef_names = ['const'] + predictor_cols
@@ -554,11 +583,14 @@ class StatisticalAnalyzer:
         affect the others. Returns the same key structure as v1 plus
         'regression' and 'ols_model_stats'.
         """
+        self.problems = []
+
         def safe(fn, *args, **kwargs):
             try:
                 return fn(*args, **kwargs)
             except Exception as e:
-                warnings.warn(f"[StatisticalAnalyzer] {fn.__name__} failed: {e}")
+                label = _SECTION_NAMES.get(fn.__name__, fn.__name__)
+                self._note(f"{label} (whole section)", e)
                 return pd.DataFrame()
 
         results = {
@@ -579,7 +611,7 @@ class StatisticalAnalyzer:
             results['ols_model_stats'] = ols.get('model_stats', {})
             results['ols_target'] = ols.get('target', '')
         except Exception as e:
-            warnings.warn(f"[StatisticalAnalyzer] ols_regression failed: {e}")
+            self._note("OLS regression", e)
             results['regression'] = pd.DataFrame()
             results['ols_model_stats'] = {}
             results['ols_target'] = ''

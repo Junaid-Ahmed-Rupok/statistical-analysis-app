@@ -84,7 +84,10 @@ def group_comparisons(df: pd.DataFrame, max_rows: int = 40) -> pd.DataFrame:
                 name, why = bad[0]
                 reasons.append(f"group '{name}' departs from normality ({why})"
                                + (f" and {len(bad) - 1} more" if len(bad) > 1 else ""))
-            reasons.append("variances are similar" if equal_var else f"variances differ (Levene p = {lev_p:.3f})")
+            if np.isnan(lev_p):
+                reasons.append("the equal-variance check (Levene) could not be computed, so equal variances were assumed")
+            else:
+                reasons.append("variances are similar" if equal_var else f"variances differ (Levene p = {lev_p:.3f})")
 
             if normal_ok and equal_var:
                 test = "One-way ANOVA"

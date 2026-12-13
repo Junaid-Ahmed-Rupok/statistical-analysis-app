@@ -13,6 +13,7 @@ DEFAULTS = {
     'cleaned_df':     None,
     'overview':       None,
     'stats_results':  None,
+    'stats_problems': [],
     'insights':       None,
     'figures':        [],
     'pdf_bytes':      None,

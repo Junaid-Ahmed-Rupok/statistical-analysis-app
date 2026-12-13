@@ -128,7 +128,7 @@ def render(settings) -> None:
             def _color_corr(val):
                 try:
                     v = abs(float(val))
-                except Exception:
+                except (TypeError, ValueError):
                     return ''
                 if v >= 0.7:  return 'background-color: #D5F5E3; color: #1E8449; font-weight:700'
                 if v >= 0.4:  return 'background-color: #FFF3CD; color: #F0A500; font-weight:600'

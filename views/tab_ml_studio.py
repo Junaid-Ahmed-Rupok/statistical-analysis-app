@@ -4,6 +4,7 @@ import html as _html
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
+import traceback as _tb
 
 from modules import ml_plots
 from views.common import _safe_col_stats, safe_dataframe
@@ -122,6 +123,8 @@ def render(settings) -> None:
                 st.pyplot(fig)
                 plt.close(fig)
                 st.caption(ml_engine.importance_method)
+            else:
+                st.caption("Feature importance could not be calculated for this model.")
 
             # ── Holdout diagnostics ──────────────────────────
             if ml_engine.holdout is not None:
@@ -213,10 +216,15 @@ def render(settings) -> None:
                                     f"data it did **{cs['observed']:.0%}** of the time.")
                     st.caption(f"Calibrated on {cs['n_cal']} held-back training rows (split-conformal). "
                                "Small holdout sets make the observed number noisy.")
+                else:
+                    st.caption("Prediction intervals could not be calibrated for this model (too few training rows, "
+                               "or the calibration step failed), so none are shown.")
                 try:
                     fair_df, fair_warn = ml_engine.fairness_report(df)
                 except Exception:
+                    _tb.print_exc()
                     fair_df, fair_warn = None, []
+                    st.caption("The performance-by-group check could not be computed for this dataset.")
                 if fair_df is not None and not fair_df.empty:
                     st.markdown("**Performance by group (holdout set)**")
                     safe_dataframe(fair_df, width="stretch", hide_index=True)
@@ -279,7 +287,8 @@ def render(settings) -> None:
                                     _p, _lo, _hi = ml_engine.predict_interval(input_df, _alpha)
                                     st.info(f"{1 - _alpha:.0%} prediction interval: **{_lo[0]:,.3f} to {_hi[0]:,.3f}**")
                             except Exception:
-                                pass
+                                _tb.print_exc()
+                                st.caption("A confidence range could not be calculated for this input.")
                         if is_clf:
                             try:
                                 proba = ml_engine.predict_proba(input_df)[0]
@@ -287,7 +296,8 @@ def render(settings) -> None:
                                 pdf_ = pdf_.sort_values("Probability", ascending=False).head(8)
                                 st.bar_chart(pdf_.set_index("Class"))
                             except Exception:
-                                pass
+                                _tb.print_exc()
+                                st.caption("Class probabilities could not be shown for this input.")
                     except Exception as e:
                         st.error(f"Prediction failed: {e}")
 
@@ -315,7 +325,8 @@ def render(settings) -> None:
                                 try:
                                     out["confidence"] = ml_engine.predict_proba(new_df).max(axis=1).round(4)
                                 except Exception:
-                                    pass
+                                    _tb.print_exc()
+                                    st.caption("Confidence scores could not be calculated for these rows.")
                             safe_dataframe(out.head(100), width="stretch")
                             st.download_button("⬇️ Download predictions (CSV)",
                                                out.to_csv(index=False).encode("utf-8"),

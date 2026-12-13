@@ -25,6 +25,12 @@ def _f(severity, area, finding, why, action):
     return {"Severity": severity, "Area": area, "Finding": finding, "Why it matters": why, "What to do": action}
 
 
+def _unchecked(check: str, note: str, exc: BaseException, action: str) -> dict:
+    """A diagnostic that could not be computed: say so instead of reporting nothing."""
+    return _f(LOW, "Model fit", f"The {check} could not be run {note} ({type(exc).__name__}).",
+              "This assumption was not checked, so a problem here would go unnoticed.", action)
+
+
 # ── power and sample size ───────────────────────────────────────────────
 def sample_size(kind: str, effect: float, power: float = 0.8, alpha: float = ALPHA, groups: int = 2) -> float:
     """Required n *per group* (t / anova) or total n (correlation).
@@ -264,16 +270,18 @@ def regression_diagnostics(df: pd.DataFrame, target: str | None = None) -> list[
             out.append(_f(MEDIUM, "Model fit", f"Residual spread is not constant (Breusch-Pagan p = {bp:.4f}) {note}.",
                           "Standard errors and p-values from ordinary regression are unreliable.",
                           "Use robust (HC3) standard errors or transform the outcome."))
-    except Exception:
-        pass
+    except Exception as exc:
+        out.append(_unchecked("Breusch-Pagan check for constant residual spread", note, exc,
+                              "Look at a residuals-vs-fitted plot, or use robust (HC3) standard errors to be safe."))
     try:
         rp = linear_reset(model, power=2, use_f=True).pvalue
         if rp < 0.01:
             out.append(_f(MEDIUM, "Model fit", f"The straight-line model misses curvature (RESET p = {rp:.4f}) {note}.",
                           "A real non-linear relationship is being forced into a line.",
                           "Add squared terms, use splines, or try a tree-based model."))
-    except Exception:
-        pass
+    except Exception as exc:
+        out.append(_unchecked("RESET check for curvature", note, exc,
+                              "Plot the outcome against each predictor to look for curves."))
     sk = float(stats.skew(model.resid))
     if abs(sk) > 1 and len(data) < 100:
         out.append(_f(LOW, "Model fit", f"Residuals are skewed (skew = {sk:.1f}) {note}.",
