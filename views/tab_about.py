@@ -14,7 +14,7 @@ def render(settings) -> None:
         import base64 as _b64
         _photo_html = ('<img alt="Sarder Junaid Ahmed" src="data:image/jpeg;base64,'
                        + _b64.b64encode(_photo.read_bytes()).decode() + '" '
-                       'style="width:132px;height:132px;border-radius:50%;object-fit:cover;'
+                       'class="sp-dev-photo" style="width:132px;height:132px;border-radius:50%;object-fit:cover;'
                        'border:3px solid #34D399;float:right;margin:0 0 12px 24px;">')
     st.markdown(f"""
     <div style="background:#141414;border:1px solid #242424;border-radius:10px;padding:28px;overflow:hidden;">

@@ -910,6 +910,48 @@ hr {
     [data-testid="stFileUploader"]    { padding: 20px 14px !important; }
 }
 
+/* ── Phones: smaller banner, photo above the text, smaller big numbers ── */
+@media (max-width: 640px) {
+    [data-testid="stMarkdownContainer"] > div[style*="linear-gradient"],
+    [data-testid="stMarkdownContainer"] > div[style*="background:linear"],
+    [data-testid="stMarkdownContainer"] > div[style*="background: linear"] {
+        padding: 22px 18px !important;
+        margin-bottom: 18px !important;
+    }
+    [data-testid="stMarkdownContainer"] > div[style*="linear-gradient"] h1,
+    [data-testid="stMarkdownContainer"] > div[style*="background:linear"] h1,
+    [data-testid="stMarkdownContainer"] > div[style*="background: linear"] h1 {
+        font-size: 21px !important;
+        line-height: 1.3 !important;
+        letter-spacing: -0.5px !important;
+        margin-bottom: 10px !important;
+    }
+    [data-testid="stMarkdownContainer"] > div[style*="linear-gradient"] p,
+    [data-testid="stMarkdownContainer"] > div[style*="background:linear"] p,
+    [data-testid="stMarkdownContainer"] > div[style*="background: linear"] p {
+        margin-bottom: 16px !important;
+    }
+    [data-testid="stMarkdownContainer"] > div[style*="linear-gradient"] div[style*="display:flex"],
+    [data-testid="stMarkdownContainer"] > div[style*="background:linear"] div[style*="display:flex"] {
+        gap: 6px !important;
+    }
+    [data-testid="stMarkdownContainer"] > div[style*="linear-gradient"] div[style*="display:flex"] > span,
+    [data-testid="stMarkdownContainer"] > div[style*="background:linear"] div[style*="display:flex"] > span,
+    [data-testid="stMarkdownContainer"] > div[style*="background: linear"] div[style*="display:flex"] > span {
+        padding: 3px 8px !important;
+        font-size: 10px !important;
+    }
+    .stTabs [data-baseweb="tab"]      { padding: 8px 8px !important; }
+    img.sp-dev-photo {
+        float: none !important;
+        display: block !important;
+        width: 96px !important;
+        height: 96px !important;
+        margin: 0 auto 14px auto !important;
+    }
+    .sp-score { font-size: 34px !important; }
+}
+
 /* ── Keep Streamlit's icon font intact ──────────────
    The global `* { font-family !important }` rule above would otherwise turn icon
    ligatures (e.g. keyboard_arrow_right) into raw text. */

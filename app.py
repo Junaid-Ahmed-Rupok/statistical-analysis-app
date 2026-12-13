@@ -17,7 +17,7 @@ st.set_page_config(
     page_title="StatsPro — AI-Powered Statistical Analysis",
     page_icon="📊",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="auto"  # open on computers, closed on phones
 )
 
 layout.load_css()

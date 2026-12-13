@@ -102,7 +102,7 @@ def render(settings) -> None:
             st.markdown(f"""
             <div style="background:white;border-radius:16px;padding:30px;text-align:center;
                 border:2px solid {color};">
-                <div style="font-size:48px;font-weight:800;color:{color};
+                <div class="sp-score" style="font-size:48px;font-weight:800;color:{color};
                     font-family:'JetBrains Mono',monospace;">{quality:.0f}/100</div>
                 <div style="font-size:16px;color:#6C757D;margin-top:10px;">{label}</div>
             </div>
