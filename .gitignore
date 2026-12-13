@@ -9,3 +9,6 @@ catboost_info/
 
 # local licence secret (never commit)
 .license_secret
+
+# Windows key helper lives in the private statspro-private repo; keep local copies out of git
+newkey.bat

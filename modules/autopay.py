@@ -4,7 +4,7 @@ Automatic key delivery for bKash payments.
 How it works
 ------------
 1. Your Android phone forwards the *bKash payment SMS* to a small Google Apps Script
-   (tools/apps_script/Code.gs) that stores {TrxID, amount} in a Google Sheet.
+   (kept in the owner's private repo) that stores {TrxID, amount} in a Google Sheet.
 2. The buyer types their TrxID into StatsPro.
 3. This module asks the script to "claim" that TrxID. The script answers with the
    amount paid exactly once, so a TrxID can never be used twice.

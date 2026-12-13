@@ -2,7 +2,7 @@
 Optional "Pro" licensing for StatsPro, backed by Lemon Squeezy's public
 license API (no API key or server of your own needed).
 
-SAFE BY DEFAULT: until you configure the checkout (see MONETIZATION.md),
+SAFE BY DEFAULT: until you configure the checkout (the owner's setup notes are kept privately),
 `pro_enabled()` is False and every feature stays unlocked, so a fresh clone or
 self-hosted copy behaves exactly as before.
 

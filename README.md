@@ -213,13 +213,12 @@ The app has 5 main sections with sub-tabs, meant to be used roughly in order:
 
 ```
 statistical-analysis-app/
-├── app.py                  # Main application (5 sections, 12 sub-tabs)
+├── app.py                  # Builds the page (5 sections, 12 sub-tabs)
+├── views/                  # One file per tab, plus sidebar, layout and shared helpers
 ├── modules/assistant.py    # AI assistant: glossary, quotas, Groq client (text + screenshots)
 ├── requirements.txt        # Runtime dependencies
 ├── requirements-dev.txt    # Test dependencies
 ├── Dockerfile, run.sh, run.bat   # Run anywhere
-├── MONETIZATION.md         # Optional Pro licence setup
-├── AUTOPAY.md              # Optional automatic payment-to-key setup
 ├── tools/                  # Licence key generator and helper scripts
 ├── index.html              # GitHub Pages landing page
 ├── keepalive.py            # Keeps the Streamlit app awake (GitHub Actions)
@@ -335,7 +334,7 @@ To deploy your own fork:
 
 **AI assistant limits:** Free 5 questions a day, Pro 7-day 15 a day, Pro 30-day unlimited.
 
-Pro is unlocked with a signed licence key that expires after 7 or 30 days, available by bKash or card. Licence setup is off by default; see [MONETIZATION.md](MONETIZATION.md). Need hands-on help? Use **Work with me** on the About tab.
+Pro is unlocked with a signed licence key that expires after 7 or 30 days, available by bKash or card. Licence setup is off by default, so a copy you run yourself has every feature unlocked. Need hands-on help? Use **Work with me** on the About tab.
 
 ## License
 
