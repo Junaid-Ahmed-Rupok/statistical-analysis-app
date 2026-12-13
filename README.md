@@ -6,8 +6,9 @@
 
 [![Version](https://img.shields.io/badge/version-2.3-34D399?style=flat-square)](https://github.com/Junaid-Ahmed-Rupok/statistical-analysis-app)
 [![Python](https://img.shields.io/badge/python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
-[![Streamlit](https://img.shields.io/badge/streamlit-1.67-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)](https://streamlit.io)
+[![Streamlit](https://img.shields.io/badge/streamlit-1.68-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)](https://streamlit.io)
 [![License](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square)](LICENSE)
+[![Tests](https://github.com/Junaid-Ahmed-Rupok/statistical-analysis-app/actions/workflows/tests.yml/badge.svg)](https://github.com/Junaid-Ahmed-Rupok/statistical-analysis-app/actions/workflows/tests.yml)
 
 Working on a thesis or assignment? Upload your CSV and get the right tests, plain-English explanations, charts and an APA-style write-up.
 
