@@ -1,13 +1,32 @@
 name: Keep StatsPro awake
 
+# Streamlit Community Cloud puts a free app to sleep after about 12 hours with no visitors.
+# This workflow visits the app in a real browser so it never gets that far.
+#
+# Two layers, because GitHub often runs scheduled jobs hours late or skips them:
+#   1. A self-repeating chain: every run starts the next one, which visits the app
+#      about 3 hours later. This does not depend on GitHub's schedule at all.
+#   2. An hourly schedule as a backstop. If the chain ever stops, the next scheduled
+#      run visits the app and starts a new chain.
+#
+# Lighter option: in Settings > Environments > keepalive-timer, turn on "Wait timer"
+# and set it to 180 minutes. GitHub then does the waiting itself instead of a runner.
+
+run-name: ${{ inputs.chain && 'Keep-awake chain' || 'Keep-awake visit' }}
+
 on:
   schedule:
-    # Every 2 hours (Streamlit sleeps after ~12h idle; GitHub sometimes runs jobs hours late). Odd minute on purpose:
-    # GitHub delays jobs scheduled exactly on the hour.
-    - cron: "17 */2 * * *"
+    # Odd minute on purpose: GitHub delays or drops jobs scheduled exactly on the hour.
+    - cron: "17 * * * *"
   workflow_dispatch:
+    inputs:
+      chain:
+        description: "Internal: wait about 3 hours before visiting (used by the chain)"
+        type: boolean
+        default: false
   push:
     # Run once whenever the keep-alive itself changes, so a bad edit shows up immediately.
+    branches: [main]
     paths:
       - keepalive.py
       - .github/workflows/keepalive.yml
@@ -15,8 +34,35 @@ on:
 permissions:
   contents: read
 
+env:
+  DELAY_MINUTES: 180
+
 jobs:
+  wait:
+    # Only chain runs wait. Scheduled, manual and push runs visit straight away.
+    if: ${{ inputs.chain }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    environment: keepalive-timer
+    permissions:
+      actions: read
+    steps:
+      - name: Wait until about 3 hours after this run was started
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          created=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" --jq .created_at)
+          elapsed=$(( ( $(date +%s) - $(date -d "$created" +%s) ) / 60 ))
+          remaining=$(( DELAY_MINUTES - elapsed ))
+          echo "Waited ${elapsed} minutes so far."
+          if [ "$remaining" -gt 0 ]; then
+            echo "Sleeping ${remaining} more minutes."
+            sleep $(( remaining * 60 ))
+          fi
+
   ping:
+    needs: wait
+    if: ${{ !cancelled() && (needs.wait.result == 'success' || needs.wait.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -36,3 +82,35 @@ jobs:
           # The URL is public (it is in the README). A repo secret named APP_URL, if set, takes priority.
           APP_URL: ${{ secrets.APP_URL || 'https://statistical-analysis-app-7axetqtx75ncuu7fr8irxj.streamlit.app/' }}
         run: python keepalive.py
+
+  next:
+    # Runs even if the visit failed, so one bad visit never breaks the chain.
+    needs: ping
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Keep GitHub from switching this workflow off after 60 quiet days
+        # GitHub disables scheduled workflows in public repos with no commits for 60 days.
+        # Re-enabling it through the API on every run keeps it active, with no commits needed.
+        run: gh api -X PUT "repos/$REPO/actions/workflows/keepalive.yml/enable"
+
+      - name: Start the next visit in about 3 hours, unless one is already waiting
+        run: |
+          pending=$(gh api "repos/$REPO/actions/workflows/keepalive.yml/runs?per_page=50" --jq '
+            [ .workflow_runs[]
+              | select(.id != ${{ github.run_id }})
+              | select(.display_title == "Keep-awake chain")
+              | select(.status as $s | ["queued","waiting","pending","requested","in_progress"] | index($s))
+            ] | length')
+          if [ "$pending" -gt 0 ]; then
+            echo "A chain run is already waiting, so no new one is needed."
+          else
+            gh workflow run keepalive.yml --repo "$REPO" --ref main -f chain=true
+            echo "Started the next chain run."
+          fi
