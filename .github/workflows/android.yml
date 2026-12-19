@@ -111,7 +111,7 @@ jobs:
         env:
           SHOTS: emulator-shots
         with:
-          api-level: 34
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_6

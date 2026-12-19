@@ -67,6 +67,25 @@ class Page:
             msg = json.loads(self.ws.recv())
             if msg.get("id") == self.n:
                 return msg
+            self.note_event(msg)
+
+    reported = 0
+
+    def note_event(self, msg):
+        """Prints the page's own errors (first 25), so a failed check shows why."""
+        method = msg.get("method")
+        text = None
+        if method == "Runtime.exceptionThrown":
+            d = msg["params"]["exceptionDetails"]
+            text = (d.get("exception", {}).get("description") or d.get("text", "")) + f" @ {d.get('url', '')}:{d.get('lineNumber')}"
+        elif method == "Runtime.consoleAPICalled" and msg["params"].get("type") in ("error", "warning"):
+            text = " ".join(str(a.get("value", a.get("description", ""))) for a in msg["params"].get("args", []))
+        elif method == "Log.entryAdded" and msg["params"]["entry"].get("level") == "error":
+            e = msg["params"]["entry"]
+            text = f"{e.get('text')} {e.get('url', '')}"
+        if text and self.reported < 25:
+            self.reported += 1
+            print("Page said:", text[:400])
 
     def js(self, expression, gesture=False):
         msg = self.call("Runtime.evaluate", expression=expression, returnByValue=True,
@@ -194,12 +213,15 @@ def resumed_activity():
 
 page = Page()
 page.call("Page.enable")
+page.call("Runtime.enable")
+page.call("Log.enable")
+print("WebView:", page.js("navigator.userAgent"))
 
 # 1. StatsPro opens inside the app.
-if wait_for(page, MARKER, 480):
+if wait_for(page, MARKER, 360):
     print("StatsPro rendered inside the app.")
 else:
-    fail("StatsPro did not render inside the app within 8 minutes.")
+    fail("StatsPro did not render inside the app within 6 minutes.")
 time.sleep(3)
 shot("03-statspro-home")
 
