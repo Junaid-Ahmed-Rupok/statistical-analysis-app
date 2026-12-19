@@ -55,7 +55,8 @@ class Page:
         if not targets:
             raise SystemExit("::error::Couldn't reach the app's page through DevTools.")
         print("Page:", targets[0].get("url"))
-        self.ws = websocket.create_connection(targets[0]["webSocketDebuggerUrl"], timeout=60)
+        self.ws = websocket.create_connection(targets[0]["webSocketDebuggerUrl"], timeout=60,
+                                              suppress_origin=True)  # WebView rejects an Origin header
         self.n = 0
 
     def call(self, method, **params):
