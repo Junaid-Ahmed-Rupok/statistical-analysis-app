@@ -25,6 +25,7 @@ def adb(*args, text=True):
 
 
 def shot(name):
+    dismiss_system_dialog()
     with open(f"{SHOTS}/{name}.png", "wb") as f:
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
     print(f"Screenshot {name}")
@@ -77,47 +78,106 @@ class Page:
         return result.get("result", {}).get("value")
 
 
-# The Streamlit page: the document itself, or Streamlit Cloud's same-site frame inside it.
-APP_DOC = """
-function appDoc() {
-  if (document.querySelector('[data-testid="stApp"]')) return document;
-  var frames = document.querySelectorAll('iframe');
-  for (var i = 0; i < frames.length; i++) {
-    try {
-      var d = frames[i].contentDocument;
-      if (d && d.querySelector('[data-testid="stApp"]')) return d;
-    } catch (e) {}
-  }
-  return null;
-}
-"""
+def dismiss_system_dialog():
+    """The emulator's own launcher sometimes stops responding on slow GitHub machines and puts an
+    "isn't responding" box on top. Press "Wait" so the screenshots and taps reach StatsPro."""
+    text = screen_text()
+    if "responding" not in text:
+        return
+    import re
+    for node in re.finditer(r'<node [^>]*?text="Wait"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text):
+        x1, y1, x2, y2 = map(int, node.groups())
+        print("Closing a system \"isn't responding\" box")
+        adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+        time.sleep(2)
+        return
+
+
+def frames(page):
+    """Every frame on the page (Streamlit Cloud shows the app in a frame), as (id, url)."""
+    out = []
+
+    def walk(node):
+        out.append((node["frame"]["id"], node["frame"].get("url", "")))
+        for child in node.get("childFrames", []):
+            walk(child)
+
+    tree = page.call("Page.getFrameTree").get("result", {}).get("frameTree")
+    if tree:
+        walk(tree)
+    return out
+
+
+worlds = {}
+
+
+def in_frame(page, frame_id, expression, gesture=False):
+    """Runs JavaScript inside one frame, whichever site it comes from."""
+    if frame_id not in worlds:
+        msg = page.call("Page.createIsolatedWorld", frameId=frame_id, worldName="check")
+        worlds[frame_id] = msg.get("result", {}).get("executionContextId")
+    ctx = worlds[frame_id]
+    if ctx is None:
+        return None
+    msg = page.call("Runtime.evaluate", expression=expression, contextId=ctx, returnByValue=True,
+                    awaitPromise=True, userGesture=gesture)
+    result = msg.get("result", {})
+    if "exceptionDetails" in result or "error" in msg:
+        worlds.pop(frame_id, None)  # the frame reloaded; make a new world next time
+        return None
+    return result.get("result", {}).get("value")
+
+
+def app_frame(page):
+    """The frame that holds the Streamlit app."""
+    for frame_id, _url in frames(page):
+        if in_frame(page, frame_id, "!!document.querySelector('[data-testid=\"stApp\"]')"):
+            return frame_id
+    return None
+
+
+def app_js(page, expression, gesture=False):
+    frame_id = app_frame(page)
+    return in_frame(page, frame_id, expression, gesture) if frame_id else None
 
 
 def app_text(page):
-    return page.js(APP_DOC + "var d = appDoc(); d ? d.body.innerText : ''") or ""
+    return app_js(page, "document.body.innerText") or ""
+
+
+def describe(page):
+    for frame_id, url in frames(page):
+        text = in_frame(page, frame_id, "document.body ? document.body.innerText.slice(0, 160) : ''")
+        print(f"  frame {url[:120]} | text: {str(text).replace(chr(10), ' ')!r}")
 
 
 def wait_for(page, text, seconds):
     deadline = time.time() + seconds
+    last_report = 0
     while time.time() < deadline:
         if text in app_text(page):
             return True
         # Streamlit Cloud's "wake the app up" screen, if the app was asleep.
-        woke = page.js("""(function () {
-            var b = Array.from(document.querySelectorAll('button'))
-              .find(function (x) { return /get this app back up/i.test(x.innerText); });
-            if (b) { b.click(); return true; } return false; })()""", gesture=True)
-        if woke:
-            print("The app was asleep: pressed the wake-up button.")
+        for frame_id, _url in frames(page):
+            woke = in_frame(page, frame_id, """(function () {
+                var b = Array.from(document.querySelectorAll('button'))
+                  .find(function (x) { return /get this app back up/i.test(x.innerText); });
+                if (b) { b.click(); return true; } return false; })()""", gesture=True)
+            if woke:
+                print("The app was asleep: pressed the wake-up button.")
+        if time.time() - last_report > 60:
+            last_report = time.time()
+            print(f"Waiting for {text!r}. Frames now:")
+            describe(page)
+            dismiss_system_dialog()
         time.sleep(5)
     return False
 
 
 def click_button(page, label):
-    return page.js(APP_DOC + """
+    return app_js(page, """
       (function () {
-        var d = appDoc(); if (!d) return false;
-        var b = Array.from(d.querySelectorAll('button'))
+        var b = Array.from(document.querySelectorAll('button'))
           .find(function (x) { return x.innerText.indexOf(%s) >= 0; });
         if (!b) return false;
         b.scrollIntoView({block: 'center'}); b.click(); return true;
@@ -133,6 +193,7 @@ def resumed_activity():
 
 
 page = Page()
+page.call("Page.enable")
 
 # 1. StatsPro opens inside the app.
 if wait_for(page, MARKER, 480):
@@ -154,10 +215,9 @@ time.sleep(2)
 shot("04-sample-loaded")
 
 # 3. The CSV upload box opens Android's file picker.
-opened = page.js(APP_DOC + """
+opened = app_js(page, """
   (function () {
-    var d = appDoc(); if (!d) return false;
-    var input = d.querySelector('[data-testid="stFileUploader"] input[type="file"]');
+    var input = document.querySelector('[data-testid="stFileUploader"] input[type="file"]');
     if (!input) return false;
     input.scrollIntoView({block: 'center'}); input.click(); return true;
   })()""", gesture=True)
@@ -177,13 +237,12 @@ if PKG not in resumed_activity():
 # 4. A download from the StatsPro server reaches Downloads. A link exactly like the ones
 #    Streamlit's download buttons make: a file on the StatsPro server, with "download" set.
 before = set(adb("shell", "ls", "/sdcard/Download").split())
-clicked = page.js(APP_DOC + """
+clicked = app_js(page, """
   (function () {
-    var d = appDoc(); if (!d) return false;
-    var a = d.createElement('a');
-    a.href = new URL('_stcore/health', d.baseURI).href;
+    var a = document.createElement('a');
+    a.href = new URL('_stcore/health', document.baseURI).href;
     a.download = 'statspro-download-check.txt';
-    d.body.appendChild(a); a.click(); a.remove(); return a.href;
+    document.body.appendChild(a); a.click(); a.remove(); return a.href;
   })()""", gesture=True)
 print("Download link:", clicked)
 new_files, snackbar = set(), False
@@ -211,6 +270,8 @@ if PKG not in resumed_activity():
 
 # For comparison only: the same page in Streamlit's embed view.
 home = page.js("location.origin")
+print("Frames before the embed view:")
+describe(page)
 page.call("Page.navigate", url=f"{home}/?embed=true")
 if wait_for(page, MARKER, 180):
     time.sleep(3)
