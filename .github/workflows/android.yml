@@ -11,6 +11,14 @@ name: Android app (APK)
 
 on:
   workflow_dispatch:
+    inputs:
+      api_level:
+        description: "Android version of the test emulator (API level)"
+        default: "36"
+      publish:
+        description: "Publish the APK on the Releases page if the check passes"
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths:
@@ -21,7 +29,7 @@ permissions:
   contents: write   # to publish the APK on the Releases page
 
 concurrency:
-  group: android
+  group: android-${{ inputs.api_level || '36' }}
   cancel-in-progress: true
 
 env:
@@ -111,7 +119,7 @@ jobs:
         env:
           SHOTS: emulator-shots
         with:
-          api-level: 36
+          api-level: ${{ inputs.api_level || 36 }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -132,6 +140,7 @@ jobs:
   release:
     name: Publish on the Releases page
     needs: [build, emulator]
+    if: ${{ github.event_name == 'push' || inputs.publish }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

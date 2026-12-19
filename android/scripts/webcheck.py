@@ -174,7 +174,8 @@ def wait_for(page, text, seconds):
     deadline = time.time() + seconds
     last_report = 0
     while time.time() < deadline:
-        if text in app_text(page):
+        # Case-insensitive: StatsPro's CSS shows some labels in capitals ("TOTAL ROWS").
+        if text.lower() in app_text(page).lower():
             return True
         # Streamlit Cloud's "wake the app up" screen, if the app was asleep.
         for frame_id, _url in frames(page):
