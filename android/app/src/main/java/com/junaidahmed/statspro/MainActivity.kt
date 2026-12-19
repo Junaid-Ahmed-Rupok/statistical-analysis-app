@@ -43,6 +43,8 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.snackbar.Snackbar
@@ -89,6 +91,7 @@ class MainActivity : AppCompatActivity() {
     private var shownProblem: Problem? = null
     private var loadStarted = 0L
     private var lastBackPress = 0L
+    private var webViewHinted = false
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
@@ -130,7 +133,7 @@ class MainActivity : AppCompatActivity() {
                     finish()
                 } else {
                     lastBackPress = now
-                    say(getString(R.string.back_again))
+                    Snackbar.make(root, R.string.back_again, BACK_WINDOW_MS.toInt()).show()
                 }
             }
         })
@@ -166,6 +169,12 @@ class MainActivity : AppCompatActivity() {
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(web, true) // Streamlit Cloud signs the page in with its own cookie
+        }
+        // Fills in newer JavaScript functions that Streamlit uses, for phones with an older
+        // Android System WebView (see res/raw/compat.js). Only on the StatsPro address.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            val script = resources.openRawResource(R.raw.compat).bufferedReader().use { it.readText() }
+            WebViewCompat.addDocumentStartJavaScript(web, script, setOf("https://$homeHost"))
         }
         web.webViewClient = PageClient()
         web.webChromeClient = ChromeClient()
@@ -304,6 +313,7 @@ class MainActivity : AppCompatActivity() {
             val waited = SystemClock.elapsedRealtime() - loadStarted
             if (shownProblem != null || waited > LOADING_MAX_MS) {
                 hideLoading()
+                if (shownProblem == null) suggestWebViewUpdate()
                 return
             }
             if (waited > LOADING_SLOW_MS) findViewById<View>(R.id.loading_slow).visibility = View.VISIBLE
@@ -311,6 +321,26 @@ class MainActivity : AppCompatActivity() {
                 if (result == "true") hideLoading() else main.postDelayed(this, 700)
             }
         }
+    }
+
+    /** StatsPro still hasn't appeared: if the phone's web engine is old, offer its Play Store page. */
+    private fun suggestWebViewUpdate() {
+        if (webViewHinted) return
+        val engine = WebViewCompat.getCurrentWebViewPackage(this) ?: return
+        val major = engine.versionName?.substringBefore('.')?.toIntOrNull() ?: return
+        if (major >= MODERN_WEBVIEW) return
+        webViewHinted = true
+        Snackbar.make(root, R.string.webview_old, Snackbar.LENGTH_INDEFINITE)
+            .setAction(R.string.update) {
+                val market = Uri.parse("market://details?id=${engine.packageName}")
+                val store = Uri.parse("https://play.google.com/store/apps/details?id=${engine.packageName}")
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, market))
+                } catch (e: ActivityNotFoundException) {
+                    openOutside(store)
+                }
+            }
+            .show()
     }
 
     private fun hideLoading() {
@@ -564,14 +594,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
-        const val BACK_WINDOW_MS = 2500L
+        const val BACK_WINDOW_MS = 3000L
         const val LOADING_SLOW_MS = 8_000L
         const val LOADING_MAX_MS = 25_000L
         const val MAX_DOWNLOAD_BYTES = 300L * 1024 * 1024
 
+        /** Streamlit's page is made for Chrome 122 or newer; compat.js covers the gaps it hit on older engines. */
+        const val MODERN_WEBVIEW = 122
+
         /**
          * True once Streamlit has drawn its page (in the page itself or in Streamlit Cloud's frame),
-         * or Streamlit Cloud shows its own screen with a button (for example "wake the app up").
+         * or Streamlit Cloud shows its "wake the app up" button.
          */
         const val READY_JS = """
             (function () {
@@ -583,7 +616,9 @@ class MainActivity : AppCompatActivity() {
               for (var i = 0; i < frames.length; i++) {
                 try { if (drawn(frames[i].contentDocument)) return true; } catch (e) {}
               }
-              return document.querySelectorAll('button').length > 0;
+              return Array.prototype.some.call(document.querySelectorAll('button'), function (b) {
+                return /back up|wake/i.test(b.innerText);
+              });
             })()
         """
     }

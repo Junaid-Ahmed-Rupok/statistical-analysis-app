@@ -17,4 +17,6 @@
     <string name="no_app_for_link">No app on this phone can open that link.</string>
     <string name="no_file_picker">This phone has no app for picking files.</string>
     <string name="back_again">Press Back again to close StatsPro. Your analysis will be cleared.</string>
+    <string name="webview_old">StatsPro needs a newer Android System WebView, the part of Android that shows web pages. Update it from the Play Store, then open StatsPro again.</string>
+    <string name="update">Update</string>
 </resources>
