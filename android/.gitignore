@@ -1,0 +1,11 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+/captures
+# A private release key must never be committed. The shared test key below is the one exception.
+*.jks
+*.keystore
+!app/signing/statspro-shared-test.jks

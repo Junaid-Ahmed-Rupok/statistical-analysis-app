@@ -1,0 +1,221 @@
+"""Drives the StatsPro page inside the app on the emulator, through the WebView's DevTools port.
+
+Used by android/scripts/smoke.sh on the debug build (only debug builds open this port).
+Checks that the live StatsPro app renders inside the Android app, that the sample dataset
+loads, that an upload box opens Android's file picker, and that a download from the
+StatsPro server lands in the phone's Downloads. Saves a screenshot after each step.
+
+Usage: python webcheck.py PACKAGE SHOTS_DIR
+"""
+import json
+import subprocess
+import sys
+import time
+import urllib.request
+
+import websocket  # pip install websocket-client
+
+PKG, SHOTS = sys.argv[1], sys.argv[2]
+MARKER = "Turn Raw Data Into Powerful Insights"
+failures = []
+
+
+def adb(*args, text=True):
+    return subprocess.run(["adb", *args], capture_output=True, text=text).stdout
+
+
+def shot(name):
+    with open(f"{SHOTS}/{name}.png", "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    print(f"Screenshot {name}")
+
+
+def screen_text():
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    return adb("shell", "cat", "/sdcard/ui.xml")
+
+
+def fail(message):
+    print(f"::error::{message}")
+    failures.append(message)
+
+
+class Page:
+    def __init__(self):
+        targets = []
+        for _ in range(30):
+            try:
+                with urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=5) as r:
+                    targets = [t for t in json.load(r) if t.get("type") == "page"]
+                if targets:
+                    break
+            except Exception as e:  # port not ready yet
+                print("DevTools not ready:", e)
+            time.sleep(2)
+        if not targets:
+            raise SystemExit("::error::Couldn't reach the app's page through DevTools.")
+        print("Page:", targets[0].get("url"))
+        self.ws = websocket.create_connection(targets[0]["webSocketDebuggerUrl"], timeout=60)
+        self.n = 0
+
+    def call(self, method, **params):
+        self.n += 1
+        self.ws.send(json.dumps({"id": self.n, "method": method, "params": params}))
+        while True:
+            msg = json.loads(self.ws.recv())
+            if msg.get("id") == self.n:
+                return msg
+
+    def js(self, expression, gesture=False):
+        msg = self.call("Runtime.evaluate", expression=expression, returnByValue=True,
+                        awaitPromise=True, userGesture=gesture)
+        result = msg.get("result", {})
+        if "exceptionDetails" in result:
+            print("JS error:", result["exceptionDetails"].get("text"))
+            return None
+        return result.get("result", {}).get("value")
+
+
+# The Streamlit page: the document itself, or Streamlit Cloud's same-site frame inside it.
+APP_DOC = """
+function appDoc() {
+  if (document.querySelector('[data-testid="stApp"]')) return document;
+  var frames = document.querySelectorAll('iframe');
+  for (var i = 0; i < frames.length; i++) {
+    try {
+      var d = frames[i].contentDocument;
+      if (d && d.querySelector('[data-testid="stApp"]')) return d;
+    } catch (e) {}
+  }
+  return null;
+}
+"""
+
+
+def app_text(page):
+    return page.js(APP_DOC + "var d = appDoc(); d ? d.body.innerText : ''") or ""
+
+
+def wait_for(page, text, seconds):
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if text in app_text(page):
+            return True
+        # Streamlit Cloud's "wake the app up" screen, if the app was asleep.
+        woke = page.js("""(function () {
+            var b = Array.from(document.querySelectorAll('button'))
+              .find(function (x) { return /get this app back up/i.test(x.innerText); });
+            if (b) { b.click(); return true; } return false; })()""", gesture=True)
+        if woke:
+            print("The app was asleep: pressed the wake-up button.")
+        time.sleep(5)
+    return False
+
+
+def click_button(page, label):
+    return page.js(APP_DOC + """
+      (function () {
+        var d = appDoc(); if (!d) return false;
+        var b = Array.from(d.querySelectorAll('button'))
+          .find(function (x) { return x.innerText.indexOf(%s) >= 0; });
+        if (!b) return false;
+        b.scrollIntoView({block: 'center'}); b.click(); return true;
+      })()""" % json.dumps(label), gesture=True)
+
+
+def resumed_activity():
+    out = adb("shell", "dumpsys", "activity", "activities")
+    for line in out.splitlines():
+        if "topResumedActivity" in line or "mResumedActivity" in line:
+            return line.strip()
+    return ""
+
+
+page = Page()
+
+# 1. StatsPro opens inside the app.
+if wait_for(page, MARKER, 480):
+    print("StatsPro rendered inside the app.")
+else:
+    fail("StatsPro did not render inside the app within 8 minutes.")
+time.sleep(3)
+shot("03-statspro-home")
+
+# 2. The sample dataset loads (the analysis runs on the server).
+if click_button(page, "Load Sample Dataset"):
+    if wait_for(page, "Total Rows", 120):
+        print("Sample dataset loaded.")
+    else:
+        fail("The sample dataset did not load.")
+else:
+    fail("Couldn't find the 'Load Sample Dataset' button.")
+time.sleep(2)
+shot("04-sample-loaded")
+
+# 3. The CSV upload box opens Android's file picker.
+opened = page.js(APP_DOC + """
+  (function () {
+    var d = appDoc(); if (!d) return false;
+    var input = d.querySelector('[data-testid="stFileUploader"] input[type="file"]');
+    if (!input) return false;
+    input.scrollIntoView({block: 'center'}); input.click(); return true;
+  })()""", gesture=True)
+time.sleep(5)
+top = resumed_activity()
+print("On top after pressing the upload box:", top)
+shot("05-file-picker")
+if not opened:
+    fail("Couldn't find the CSV upload box.")
+elif "documentsui" not in top.lower():
+    fail("The upload box did not open Android's file picker.")
+adb("shell", "input", "keyevent", "KEYCODE_BACK")
+time.sleep(3)
+if PKG not in resumed_activity():
+    fail("StatsPro was not back on screen after closing the file picker.")
+
+# 4. A download from the StatsPro server reaches Downloads. A link exactly like the ones
+#    Streamlit's download buttons make: a file on the StatsPro server, with "download" set.
+before = set(adb("shell", "ls", "/sdcard/Download").split())
+clicked = page.js(APP_DOC + """
+  (function () {
+    var d = appDoc(); if (!d) return false;
+    var a = d.createElement('a');
+    a.href = new URL('_stcore/health', d.baseURI).href;
+    a.download = 'statspro-download-check.txt';
+    d.body.appendChild(a); a.click(); a.remove(); return a.href;
+  })()""", gesture=True)
+print("Download link:", clicked)
+new_files, snackbar = set(), False
+for _ in range(20):
+    time.sleep(2)
+    text = screen_text()
+    snackbar = snackbar or "Saved to Downloads" in text
+    new_files = set(adb("shell", "ls", "/sdcard/Download").split()) - before
+    if new_files:
+        break
+shot("06-download")
+print("New in Downloads:", new_files, "| 'Saved to Downloads' shown:", snackbar)
+if not new_files:
+    fail("The download did not reach Downloads.")
+
+# 5. Back once asks before closing (closing clears the analysis).
+adb("shell", "input", "keyevent", "KEYCODE_BACK")
+time.sleep(1)
+text = screen_text()
+shot("07-back-once")
+if "Press Back again" not in text:
+    fail("Back did not ask before closing.")
+if PKG not in resumed_activity():
+    fail("One Back press closed the app.")
+
+# For comparison only: the same page in Streamlit's embed view.
+home = page.js("location.origin")
+page.call("Page.navigate", url=f"{home}/?embed=true")
+if wait_for(page, MARKER, 180):
+    time.sleep(3)
+    shot("08-embed-view-for-comparison")
+
+if failures:
+    print("Failed checks:", *failures, sep="\n- ")
+    sys.exit(1)
+print("All page checks passed.")

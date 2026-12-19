@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StatsPro</string>
+    <string name="loading">Opening StatsPro…</string>
+    <string name="loading_slow">The server is starting up. This can take up to a minute the first time.</string>
+    <string name="offline_title">You\'re offline</string>
+    <string name="offline_body">StatsPro runs its analysis online, so it needs Wi‑Fi or mobile data. It opens again by itself once you\'re back online.</string>
+    <string name="error_title">StatsPro didn\'t load</string>
+    <string name="error_body">The server may be busy for a moment. Please try again.</string>
+    <string name="try_again">Try again</string>
+    <string name="downloading">Downloading %1$s…</string>
+    <string name="saved_to_downloads">Saved to Downloads: %1$s</string>
+    <string name="saved_file">Your file is ready: %1$s</string>
+    <string name="open">Open</string>
+    <string name="download_failed">That download didn\'t work. Please try again.</string>
+    <string name="no_app_to_open">No app on this phone can open this file. You\'ll find it in Downloads.</string>
+    <string name="no_app_for_link">No app on this phone can open that link.</string>
+    <string name="no_file_picker">This phone has no app for picking files.</string>
+    <string name="back_again">Press Back again to close StatsPro. Your analysis will be cleared.</string>
+</resources>

@@ -14,6 +14,8 @@ Working on a thesis or assignment? Upload your CSV and get the right tests, plai
 
 [**Analyze your dataset, free →**](https://statistical-analysis-app-7axetqtx75ncuu7fr8irxj.streamlit.app)
 
+[**📱 Get the Android app (APK)**](https://github.com/Junaid-Ahmed-Rupok/statistical-analysis-app/releases/latest/download/StatsPro.apk)
+
 </div>
 
 ---
@@ -53,6 +55,12 @@ StatsPro does not save your files. An uploaded CSV is processed in memory for yo
     <td width="50%"><img src="docs/images/v3-06-ml-charts.png" alt="ML charts"/><br/><sub><b>Model charts</b> — ROC, precision-recall, calibration, residuals, learning curve</sub></td>
   </tr>
 </table>
+
+---
+
+## 📱 Android app
+
+Download **[StatsPro.apk](https://github.com/Junaid-Ahmed-Rupok/statistical-analysis-app/releases/latest/download/StatsPro.apk)** on your phone, open it and allow installing from this source (Android 7 or newer). The app opens StatsPro full-screen; the analysis runs on the server, so it needs internet. CSV upload uses the phone's file picker and downloads go to the phone's Downloads folder. Details in [android/README.md](android/README.md).
 
 ---
 

@@ -1,0 +1,157 @@
+# Builds the StatsPro Android app and puts it on the repo's Releases page as StatsPro.apk.
+#
+# The app is a full-screen window around the live StatsPro website, so it needs internet.
+# Every build is checked first on an Android emulator: the app opens StatsPro, loads the
+# sample dataset, opens the file picker from the upload box and saves a download.
+# Screenshots from that check are kept with each run, under "Artifacts".
+#
+# To point the app at another address, set the STATSPRO_URL repository variable
+# (Settings > Secrets and variables > Actions > Variables) and run this workflow again.
+name: Android app (APK)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: write   # to publish the APK on the Releases page
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+env:
+  VERSION: 1.0.${{ github.run_number }}
+  STATSPRO_URL: ${{ vars.STATSPRO_URL }}
+
+jobs:
+  build:
+    name: Build the APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Your own signing key, once you add the four secrets named in android/README.md.
+      - name: Use your own signing key, if set
+        env:
+          KEYSTORE_BASE64: ${{ secrets.STATSPRO_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.STATSPRO_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.STATSPRO_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.STATSPRO_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/statspro-release.jks"
+            {
+              echo "STATSPRO_KEYSTORE_FILE=$RUNNER_TEMP/statspro-release.jks"
+              echo "STATSPRO_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "STATSPRO_KEY_ALIAS=$KEY_ALIAS"
+              echo "STATSPRO_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Signing with your own key."
+          else
+            echo "No signing secrets set: signing with the shared test key (fine for using the app, not for Google Play)."
+          fi
+
+      - name: Build the APKs
+        run: ./gradlew --no-daemon assembleRelease assembleDebug
+
+      - name: Name the APKs
+        run: |
+          mkdir -p dist test
+          cp app/build/outputs/apk/release/app-release.apk "dist/StatsPro-${VERSION}.apk"
+          # The same file under a fixed name, so .../releases/latest/download/StatsPro.apk always works.
+          cp app/build/outputs/apk/release/app-release.apk dist/StatsPro.apk
+          cp app/build/outputs/apk/debug/app-debug.apk test/StatsPro-debug.apk
+          ls -l dist test
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: android/dist/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: android/test/*.apk
+
+  emulator:
+    name: APK on an Android emulator
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-debug-apk
+          path: apk
+      - name: Turn on KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install, open and use the app
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHOTS: emulator-shots
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash android/scripts/smoke.sh apk/StatsPro.apk apk/StatsPro-debug.apk
+      - name: Screenshots in the log
+        if: always()
+        run: |
+          python -m pip install --quiet pillow
+          python .github/scripts/log_images.py emulator-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-emulator-screenshots
+          path: emulator-shots
+
+  release:
+    name: Publish on the Releases page
+    needs: [build, emulator]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: out
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          notes="StatsPro ${VERSION} for Android phones (Android 7 or newer).
+
+          **Install:** download **StatsPro.apk** on your phone, open it, and allow installing from this source when the phone asks. A newer APK installs over the old one.
+
+          **Needs internet:** the app opens the live StatsPro app, and the analysis runs on its server. Uploading a CSV opens your phone's file picker, and downloads (PDF, Excel, CSV and more) are saved to your phone's Downloads folder.
+
+          Closing the app ends your session, so Back asks once more before it closes."
+          gh release create "android-v${VERSION}" out/* \
+            --title "StatsPro ${VERSION} for Android" \
+            --notes "$notes" \
+            --target "$GITHUB_SHA" \
+            --latest
